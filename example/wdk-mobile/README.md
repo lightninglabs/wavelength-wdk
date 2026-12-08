@@ -1,5 +1,7 @@
 # Wavelength WDK Mobile App
 
+[![Built with WDK](../../assets/built-with-wdk.png)](https://wallet.tether.io/)
+
 Wavelength/WDK wallet demo running on React Native
 
 <p align="center">

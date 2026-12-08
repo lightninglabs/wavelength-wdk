@@ -1,5 +1,7 @@
 # wavelength-wdk
 
+[![Built with WDK](assets/built-with-wdk.png)](https://wallet.tether.io/)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 [![GitHub](https://img.shields.io/badge/GitHub-lightninglabs%2Fwavelength--wdk-181717?logo=github)](https://github.com/lightninglabs/wavelength-wdk)
 

@@ -185,6 +185,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
      * @returns {Promise<SweepWalletResult>} The sweep's preview or broadcast result.
      */
     sweepWallet(req: SweepWalletRequest): Promise<SweepWalletResult>;
+    /** @type {boolean} */
+    get disposed(): boolean;
 }
 export type WavelengthClient = import("@lightninglabs/wavelength-core").WavelengthClient;
 export type PrepareSendResult = import("@lightninglabs/wavelength-core").PrepareSendResult;

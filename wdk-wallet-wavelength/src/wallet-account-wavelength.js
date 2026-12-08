@@ -304,6 +304,11 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
     return await this._client.sweepWallet(req)
   }
 
+  /** @type {boolean} */
+  get disposed () {
+    return this._client === null
+  }
+
   /**
    * Drops references; the manager's `close()` owns daemon shutdown.
    *

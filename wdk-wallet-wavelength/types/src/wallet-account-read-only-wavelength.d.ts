@@ -15,11 +15,6 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
      */
     protected _client: WavelengthClient;
     /**
-     * @protected
-     * @type {WavelengthWalletConfig}
-     */
-    protected _config: WavelengthWalletConfig;
-    /**
      * @private
      * @type {Promise<string> | undefined}
      */

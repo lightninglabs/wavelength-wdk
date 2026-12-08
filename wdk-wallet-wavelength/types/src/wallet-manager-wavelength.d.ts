@@ -2,7 +2,7 @@
  * Each account index selects a separate daemon identity and profile directory.
  * The daemon receives only that directory and 16 derived bytes of entropy.
  */
-export default class WalletManagerWavelength extends WalletManager {
+export default class WalletManagerWavelength extends WalletManager<import("@tetherto/wdk-wallet").ISigner> {
     /**
      * Copies the seed so `close()` can wipe it without touching the caller's
      * memory.

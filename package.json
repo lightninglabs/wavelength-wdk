@@ -7,5 +7,10 @@
     "wdk-wallet-wavelength",
     "example/wdk-cli",
     "example/wdk-mobile"
-  ]
+  ],
+  "overrides": {
+    "zod": "^4.6.7",
+    "decode-uri-component": "^0.5.1",
+    "brace-expansion@^5": "^5.1.4"
+  }
 }

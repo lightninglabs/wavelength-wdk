@@ -1,5 +1,7 @@
 # wdk-wallet-wavelength
 
+[![Built with WDK](https://raw.githubusercontent.com/lightninglabs/wavelength-wdk/main/assets/built-with-wdk.png)](https://wallet.tether.io/)
+
 A package to manage Wavelength (self-custodial Lightning) wallets. This package provides a clean API for creating, unlocking, and interacting with an embedded Wavelength daemon, supporting on-chain Bitcoin and Lightning transfers.
 
 This module is part of [**WDK (Wallet Development Kit)**](https://wallet.tether.io/).

@@ -1,5 +1,7 @@
 # Desktop (Bare CLI)
 
+[![Built with WDK](../../assets/built-with-wdk.png)](https://wallet.tether.io/)
+
 An interactive REPL for driving a Wavelength wallet directly under Bare on
 macOS, Linux, or Windows -- no UI. Paste a seed phrase to import (or generate
 a new one), then drive the wallet from a `wavelength>` prompt: add/switch
