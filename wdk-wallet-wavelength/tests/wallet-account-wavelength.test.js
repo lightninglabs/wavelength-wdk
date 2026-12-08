@@ -241,4 +241,59 @@ describe('WalletAccountWavelength', () => {
       expect(client.sweepWallet).toHaveBeenCalledWith(REQ)
     })
   })
+
+  it('sendTransaction omits the amount for a sweepAll', async () => {
+    const client = createFakeClient()
+    const account = new WalletAccountWavelength(client, 'ab')
+
+    await account.sendTransaction({ to: 'tb1qdest', sweepAll: true })
+
+    expect(client.prepareSend).toHaveBeenCalledWith(expect.objectContaining({ amountSat: undefined, sweepAll: true }))
+  })
+
+  it('sendTransaction falls back to the quote when the result has no entry', async () => {
+    const client = createFakeClient({
+      sendPrepared: jest.fn().mockResolvedValue({})
+    })
+    const account = new WalletAccountWavelength(client, 'ab')
+
+    await expect(account.sendTransaction({ to: 'tb1qdest', value: 1000 }))
+      .resolves.toEqual({ hash: 'intent-1', fee: 10n })
+  })
+
+  it('sendTransaction reports a zero fee when neither the result nor the quote has one', async () => {
+    const client = createFakeClient({
+      prepareSend: jest.fn().mockResolvedValue({ sendIntentId: 'intent-2', feeKnown: false }),
+      sendPrepared: jest.fn().mockResolvedValue({})
+    })
+    const account = new WalletAccountWavelength(client, 'ab')
+
+    await expect(account.sendTransaction({ to: 'tb1qdest', value: 1000 }))
+      .resolves.toEqual({ hash: 'intent-2', fee: 0n })
+  })
+
+  it('appends the daemon warning when a capped send has an unknown fee', async () => {
+    const client = createFakeClient({
+      prepareSend: jest.fn().mockResolvedValue({ feeKnown: false, warning: 'fee estimator offline' })
+    })
+    const account = new WalletAccountWavelength(client, 'ab')
+
+    await expect(account.sendTransaction({ to: 'tb1qdest', value: 1000, maxFeeSat: 5 }))
+      .rejects.toThrow(/fee estimator offline/)
+  })
+
+  it('returns an empty key when the identity pubkey is missing', () => {
+    const account = new WalletAccountWavelength(createFakeClient(), undefined)
+
+    expect(account.keyPair.publicKey).toHaveLength(0)
+  })
+
+  it('reports disposed only after dispose()', () => {
+    const account = new WalletAccountWavelength(createFakeClient(), 'ab')
+
+    expect(account.disposed).toBe(false)
+    account.dispose()
+    expect(account.disposed).toBe(true)
+  })
 })
+

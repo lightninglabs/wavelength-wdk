@@ -350,4 +350,42 @@ describe('WalletManagerWavelength', () => {
       expect(client.dispose).toHaveBeenCalled()
     }
   })
+
+  describe('getAccount validation', () => {
+    function newManager () {
+      return new WalletManagerWavelength(SEED_PHRASE, {
+        network: 'signet',
+        dataDir: '/wallet-base',
+        wasmRuntimeDir: '/runtime'
+      })
+    }
+
+    it('rejects a signerName', async () => {
+      await expect(newManager().getAccount(0, { signerName: 'x' })).rejects.toThrow(/signerName is not supported/)
+    })
+
+    it.each([-1, 1.5, 0x80000000, '3'])('rejects account index %p', async (index) => {
+      await expect(newManager().getAccount(index)).rejects.toThrow(/accountIndex must be an integer/)
+    })
+
+    it.each([
+      [{ expectedIdentityPubKey: 7 }, /expectedIdentityPubKey/],
+      [{ expectedIdentityPubKey: '' }, /expectedIdentityPubKey/],
+      [{ recoverState: 'yes' }, /recoverState must be a boolean/],
+      [{ recoverState: true, recoveryWindow: -1 }, /recoveryWindow/],
+      [{ recoverState: true, recoveryWindow: 1.5 }, /recoveryWindow/],
+      [{ recoverState: true, recoveryWindow: 0x100000000 }, /recoveryWindow/]
+    ])('rejects options %p', async (options, message) => {
+      createWavelengthTransport.mockReturnValue(createFakeClient())
+      await expect(newManager().getAccount(0, options)).rejects.toThrow(message)
+    })
+
+    it('rejects once the manager is closed', async () => {
+      const manager = newManager()
+      await manager.close()
+
+      await expect(manager.getAccount(0)).rejects.toThrow(/is closed/)
+    })
+  })
 })
+
