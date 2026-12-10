@@ -4,12 +4,11 @@
 // spawns it for Jest.
 //
 // Run directly with: bare tests/bare-scripts/worker-threads-shim-verify.mjs
-import { createRequire } from 'bare-module'
 import fs from 'bare-fs'
 import path from 'bare-path'
+import shim from '../../src/transports/wasm/worker-threads-shim.cjs'
 
-const require = createRequire(import.meta.url)
-const { Worker } = require('../../src/transports/wasm/worker-threads-shim.cjs')
+const { Worker } = shim
 
 let failures = 0
 
