@@ -55,7 +55,7 @@ export class LineDecoder {
    * chunk, in arrival order.
    */
   push (chunk) {
-    this._buffer += typeof chunk === 'string' ? chunk : b4a.toString(chunk)
+    this._buffer += typeof chunk === 'string' ? chunk : b4a.toString(/** @type {Uint8Array} */ (chunk))
 
     const lines = this._buffer.split('\n')
     this._buffer = lines.pop() ?? ''

@@ -1,5 +1,7 @@
 # wavelength-wdk
 
+[![Built with WDK](assets/built-with-wdk.png)](https://wallet.tether.io/)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 [![GitHub](https://img.shields.io/badge/GitHub-lightninglabs%2Fwavelength--wdk-181717?logo=github)](https://github.com/lightninglabs/wavelength-wdk)
 
@@ -72,7 +74,7 @@ See each example's own README for setup and usage:
 
 | Example | Quick start |
 | --- | --- |
-| [`example/wdk-mobile`](./example/wdk-mobile/README.md) | `npm run build:worklet-bundle && npm run ios` (or `android`) |
+| [`example/wdk-mobile`](./example/wdk-mobile/README.md) | `npm run ios` (or `android`) |
 | [`example/wdk-cli`](./example/wdk-cli/README.md) | See its README for the WASM runtime |
 
 ## License

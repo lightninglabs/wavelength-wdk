@@ -99,3 +99,85 @@ describe('WASM daemon worker subscriptions', () => {
     })
   })
 })
+
+describe('WASM daemon worker requests', () => {
+  it('responds with a plain call result and defaults missing params', async () => {
+    host.call.mockResolvedValue({ balance: 1 })
+
+    await expect(dispatch({ id: 10, type: 'call', method: 'getInfo' }))
+      .resolves.toEqual({ id: 10, type: 'response', ok: true, value: { balance: 1 } })
+    expect(host.call).toHaveBeenCalledWith('getInfo', {})
+  })
+
+  it('responds with a plain call result when the result is null', async () => {
+    host.call.mockResolvedValue(null)
+
+    await expect(dispatch({ id: 11, type: 'call', method: 'noop', params: { a: 1 } }))
+      .resolves.toMatchObject({ ok: true, value: null })
+    expect(host.call).toHaveBeenCalledWith('noop', { a: 1 })
+  })
+
+  it('keeps a subscription open while the stream yields values', async () => {
+    const next = jest.fn().mockResolvedValue({ n: 1 })
+    host.call.mockResolvedValue({ next, close: jest.fn() })
+
+    const { value: { subscriptionId } } = await dispatch({ id: 12, type: 'call', method: 'subscribe' })
+
+    await expect(dispatch({ id: 13, type: 'subscriptionNext', subscriptionId }))
+      .resolves.toMatchObject({ ok: true, value: { n: 1 } })
+    await expect(dispatch({ id: 14, type: 'subscriptionNext', subscriptionId }))
+      .resolves.toMatchObject({ ok: true, value: { n: 1 } })
+  })
+
+  it('closes a subscription and forgets it', async () => {
+    const close = jest.fn().mockResolvedValue('closed')
+    host.call.mockResolvedValue({ next: jest.fn(), close })
+
+    const { value: { subscriptionId } } = await dispatch({ id: 15, type: 'call', method: 'subscribe' })
+
+    await expect(dispatch({ id: 16, type: 'subscriptionClose', subscriptionId }))
+      .resolves.toMatchObject({ ok: true, value: 'closed' })
+    await expect(dispatch({ id: 17, type: 'subscriptionClose', subscriptionId }))
+      .resolves.toMatchObject({ ok: false })
+  })
+
+  it('rejects an unknown request type for a known subscription', async () => {
+    host.call.mockResolvedValue({ next: jest.fn(), close: jest.fn() })
+
+    const { value: { subscriptionId } } = await dispatch({ id: 18, type: 'call', method: 'subscribe' })
+
+    await expect(dispatch({ id: 19, type: 'mystery', subscriptionId }))
+      .resolves.toMatchObject({
+        ok: false,
+        error: { message: 'Unknown Wavewalletdk worker request mystery' }
+      })
+  })
+
+  it('serializes a call failure with its message and stack', async () => {
+    const err = new Error('call failed')
+    host.call.mockRejectedValue(err)
+
+    await expect(dispatch({ id: 20, type: 'call', method: 'getInfo' }))
+      .resolves.toMatchObject({
+        ok: false,
+        error: { message: 'call failed', stack: err.stack }
+      })
+  })
+
+  it('serializes a non-Error rejection as a string', async () => {
+    host.call.mockRejectedValue('plain failure')
+
+    await expect(dispatch({ id: 21, type: 'call', method: 'getInfo' }))
+      .resolves.toMatchObject({
+        ok: false,
+        error: { message: 'plain failure', stack: undefined }
+      })
+  })
+
+  it('serializes an empty rejection', async () => {
+    host.call.mockRejectedValue(undefined)
+
+    await expect(dispatch({ id: 22, type: 'call', method: 'getInfo' }))
+      .resolves.toMatchObject({ ok: false, error: { message: 'undefined' } })
+  })
+})

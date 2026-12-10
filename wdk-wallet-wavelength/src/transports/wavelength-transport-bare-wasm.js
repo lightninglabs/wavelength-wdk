@@ -136,7 +136,7 @@ export class BareWasmWavelengthClient extends BaseWavelengthClient {
 /**
  * Creates the Bare WASM transport's {@link WavelengthClient}.
  *
- * @param {{ wasmRuntimeDir?: string }} [options]
+ * @param {{ wasmRuntimeDir?: string, ipc?: unknown }} [options] - `ipc` is for the Android transport and ignored here.
  * @returns {WavelengthClient} The Bare WASM transport client.
  */
 export default function createWavelengthTransport ({ wasmRuntimeDir } = {}) {

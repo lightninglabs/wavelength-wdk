@@ -153,4 +153,125 @@ describe('BareWavelengthClient', () => {
       expect(events).toEqual([])
     })
   })
+
+  describe('invokeFacade dispatch', () => {
+    it('serializes start params and defaults missing ones', async () => {
+      addon.start.mockResolvedValue(undefined)
+      const client = new BareWavelengthClient()
+
+      await client.invokeFacade('start', { network: 'signet' })
+      await client.invokeFacade('start', null)
+
+      expect(addon.start).toHaveBeenNthCalledWith(1, '{"network":"signet"}')
+      expect(addon.start).toHaveBeenNthCalledWith(2, '{}')
+    })
+
+    it('calls stop with no arguments', async () => {
+      addon.stop.mockResolvedValue(undefined)
+      const client = new BareWavelengthClient()
+
+      await client.invokeFacade('stop')
+
+      expect(addon.stop).toHaveBeenCalledWith()
+    })
+
+    it('defaults missing params for JSON methods', async () => {
+      addon.list.mockResolvedValue('{"Activity":null}')
+      const client = new BareWavelengthClient()
+
+      await client.invokeFacade('list', null)
+
+      expect(addon.list).toHaveBeenCalledWith('{}')
+    })
+
+    it('returns null when a JSON method returns an empty result', async () => {
+      addon.list.mockResolvedValue('')
+      const client = new BareWavelengthClient()
+
+      await expect(client.invokeFacade('list', {})).resolves.toBeNull()
+    })
+
+    it('stops a stale daemon and retries start once', async () => {
+      addon.start.mockRejectedValueOnce(new Error('daemon already started')).mockResolvedValueOnce(undefined)
+      addon.stop.mockResolvedValue(undefined)
+      const client = new BareWavelengthClient()
+
+      await client.invokeFacade('start', {})
+
+      expect(addon.stop).toHaveBeenCalledTimes(1)
+      expect(addon.start).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not retry a non-start method that reports already started', async () => {
+      addon.list.mockRejectedValue(new Error('already started'))
+      const client = new BareWavelengthClient()
+
+      await expect(client.invokeFacade('list', {})).rejects.toMatchObject({ name: 'WavelengthError' })
+      expect(addon.stop).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('lifecycle', () => {
+    it('is ready immediately and defaults to the grpc transport', async () => {
+      const client = new BareWavelengthClient()
+
+      await expect(client.ready()).resolves.toBeUndefined()
+      expect(client.serverTransport).toBe('grpc')
+    })
+
+    it('creates a client from the default export', async () => {
+      const { default: createWavelengthTransport } = await import('../src/transports/wavelength-transport-bare-native.js')
+
+      expect(createWavelengthTransport()).toBeInstanceOf(BareWavelengthClient)
+    })
+
+    it('opens a stream with default options when none are given', async () => {
+      addon.subscribe.mockResolvedValue('sub-1')
+      queueNext()
+      const client = new BareWavelengthClient()
+
+      await client.openActivityStream(undefined)
+
+      expect(addon.subscribe).toHaveBeenCalledWith('{}')
+    })
+
+    it('does nothing on stopActivity() when no stream is open', () => {
+      const client = new BareWavelengthClient()
+
+      client.stopActivity()
+
+      expect(addon.subscriptionClose).not.toHaveBeenCalled()
+    })
+
+    it('emits no ended event when the stream was replaced during next()', async () => {
+      addon.subscribe.mockResolvedValue('sub-1')
+      const next = deferred()
+      addon.subscriptionNext.mockReturnValue(next.promise)
+      const client = new BareWavelengthClient()
+      const events = collectEvents(client)
+
+      await client.startActivity()
+      client.stopActivity()
+      next.resolve(null)
+      await flush()
+
+      expect(events).toEqual([])
+    })
+
+    it('emits no failure when the stream was stopped before next() rejected', async () => {
+      addon.subscribe.mockResolvedValue('sub-1')
+      const next = deferred()
+      addon.subscriptionNext.mockReturnValue(next.promise)
+      const client = new BareWavelengthClient()
+      const events = collectEvents(client)
+
+      await client.startActivity()
+      client.stopActivity()
+      next.reject(new Error('late failure'))
+      await flush()
+
+      expect(events).toEqual([])
+    })
+  })
 })
+

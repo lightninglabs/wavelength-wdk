@@ -1,11 +1,19 @@
 /**
  * Creates the Bare Android transport's {@link WavelengthClient}.
  *
- * @param {unknown} [options] - Ignored.
+ * @param {{ ipc?: WorkletIpc }} [options] - `ipc` is the worklet's stream to the app; defaults to `BareKit.IPC`.
  * @returns {WavelengthClient} The Bare Android transport client.
  */
-export default function createWavelengthTransport(options?: unknown): WavelengthClient;
+export default function createWavelengthTransport(options?: {
+    ipc?: WorkletIpc;
+}): WavelengthClient;
 export class BareAndroidWavelengthClient extends BaseWavelengthClient {
+    /**
+     * @param {{ ipc?: WorkletIpc }} [options]
+     */
+    constructor(options?: {
+        ipc?: WorkletIpc;
+    });
     /** @type {ServerTransport} */
     serverTransport: ServerTransport;
     /** @private */
@@ -53,4 +61,8 @@ export type ResponseMessage = {
     error?: string;
 };
 export type ServerTransport = "rest" | "grpc";
+export type WorkletIpc = {
+    write: (data: string | Uint8Array) => void;
+    on: (event: "data", listener: (chunk: unknown) => void) => void;
+};
 import { BaseWavelengthClient } from '@lightninglabs/wavelength-core';
