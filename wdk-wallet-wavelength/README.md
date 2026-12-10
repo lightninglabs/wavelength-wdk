@@ -210,6 +210,7 @@ new WalletManagerWavelength(seedOrSigner, config)
   - `recoverState` (boolean, optional): Run server-assisted recovery for this external account open
   - `recoveryWindow` (number, optional): Per-key-family look-ahead used during recovery
   - `wasmRuntimeDir` (string, optional): Directory of the WASM runtime assets; used on desktop Bare, ignored on iOS
+  - `ipc` (stream, optional): The worklet's IPC stream to the app on Android, such as the one an expo-bare-kit worker's `start({ ipc })` receives; defaults to `BareKit.IPC`. Not passed to the daemon
   - Other `RuntimeConfig` fields pass through to the daemon
 
 Throws if `config.expectedIdentityPubKey` is set (pass it to `getAccount()`), or if `config.password`, `config.mnemonic` or `config.seedPassphrase` is set.

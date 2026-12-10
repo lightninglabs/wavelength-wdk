@@ -20,6 +20,7 @@ import WalletAccountWavelength from './wallet-account-wavelength.js'
  * @typedef {Object} WavelengthWalletOptions
  * @property {boolean} [recoverState] - Run server-assisted state recovery on open. Defaults to false.
  * @property {number} [recoveryWindow] - Per-key-family recovery look-ahead; only used when `recoverState` is true.
+ * @property {any} [ipc] - The worklet's IPC stream to the app, when it isn't `BareKit.IPC`. Only used on Android.
  * @property {string} [wasmRuntimeDir] - Directory of the WASM runtime assets. Only used on desktop/server Bare (`darwin`/`linux`/`win32`); ignored on iOS.
  */
 
@@ -168,13 +169,16 @@ export default class WalletManagerWavelength extends WalletManager {
       index
     )
     const derivationPath = wavelengthAccountDerivationPath(network, index)
-    const accountConfig = { ...this._wavelengthConfig, dataDir }
+    // The IPC stream is for the transport, not the daemon config.
+    const { ipc, ...daemonConfig } = this._wavelengthConfig
+    const accountConfig = { ...daemonConfig, dataDir }
 
     /** @type {ExternalSeedWavelengthClient | undefined} */
     let client
     try {
       client = /** @type {ExternalSeedWavelengthClient} */ (/** @type {unknown} */ (await createWavelengthTransport({
-        wasmRuntimeDir: this._wavelengthConfig.wasmRuntimeDir
+        wasmRuntimeDir: this._wavelengthConfig.wasmRuntimeDir,
+        ipc
       })))
       await client.ready()
 

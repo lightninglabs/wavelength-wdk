@@ -27,17 +27,26 @@ import { invokeFacadeWithRetry, START_METHODS } from './facade-retry.js'
 
 /** @typedef {'rest' | 'grpc'} ServerTransport */
 
+/**
+ * @typedef {Object} WorkletIpc
+ * @property {(data: string | Uint8Array) => void} write
+ * @property {(event: 'data', listener: (chunk: unknown) => void) => void} on
+ */
+
 let nextIpcRequestId = 1
 
 export class BareAndroidWavelengthClient extends BaseWavelengthClient {
   /** @type {ServerTransport} */
   serverTransport = 'grpc'
 
-  constructor () {
+  /**
+   * @param {{ ipc?: WorkletIpc }} [options]
+   */
+  constructor (options = {}) {
     super()
 
     /** @private */
-    this._ipc = BareKit.IPC
+    this._ipc = options.ipc || BareKit.IPC
 
     /** @private */
     this._decoder = new LineDecoder()
@@ -156,9 +165,9 @@ export class BareAndroidWavelengthClient extends BaseWavelengthClient {
 /**
  * Creates the Bare Android transport's {@link WavelengthClient}.
  *
- * @param {unknown} [options] - Ignored.
+ * @param {{ ipc?: WorkletIpc }} [options] - `ipc` is the worklet's stream to the app; defaults to `BareKit.IPC`.
  * @returns {WavelengthClient} The Bare Android transport client.
  */
-export default function createWavelengthTransport (options) {
-  return new BareAndroidWavelengthClient()
+export default function createWavelengthTransport (options = {}) {
+  return new BareAndroidWavelengthClient({ ipc: options.ipc })
 }
