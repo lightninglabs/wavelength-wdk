@@ -351,6 +351,136 @@ describe('WalletManagerWavelength', () => {
     }
   })
 
+  it('hands config.ipc to the transport and keeps it out of the daemon config', async () => {
+    const client = createFakeClient()
+    createWavelengthTransport.mockReturnValue(client)
+    const ipc = { write () {}, on () {} }
+
+    const manager = new WalletManagerWavelength(SEED_PHRASE, {
+      network: 'signet',
+      dataDir: '/wallet-base',
+      wasmRuntimeDir: '/runtime',
+      ipc
+    })
+    await manager.getAccount(0)
+
+    expect(createWavelengthTransport).toHaveBeenCalledWith({ wasmRuntimeDir: '/runtime', ipc })
+    const [daemonConfig] = client.startExternalSeedWallet.mock.calls[0]
+    expect(daemonConfig).not.toHaveProperty('ipc')
+    expect(daemonConfig).toMatchObject({ network: 'signet', wasmRuntimeDir: '/runtime' })
+  })
+
+  it('rejects getFeeRates on a network it has no quote destination for', async () => {
+    const manager = new WalletManagerWavelength(SEED_PHRASE, { network: 'simnet', dataDir: '/wallet-base' })
+
+    await expect(manager.getFeeRates()).rejects.toThrow(/no quote destination for network simnet/)
+    expect(createWavelengthTransport).not.toHaveBeenCalled()
+  })
+
+  describe('closeAccount', () => {
+    function newManager () {
+      return new WalletManagerWavelength(SEED_PHRASE, { network: 'signet', dataDir: '/wallet-base' })
+    }
+
+    it('stops, disposes and forgets one account, leaving the others open', async () => {
+      const clients = [createFakeClient(), createFakeClient()]
+      createWavelengthTransport
+        .mockReturnValueOnce(clients[0])
+        .mockReturnValueOnce(clients[1])
+        .mockReturnValueOnce(createFakeClient())
+
+      const manager = newManager()
+      const [account0] = await Promise.all([manager.getAccount(0), manager.getAccount(1)])
+
+      await manager.closeAccount(0)
+
+      expect(clients[0].stop).toHaveBeenCalledTimes(1)
+      expect(clients[0].dispose).toHaveBeenCalledTimes(1)
+      expect(account0._client).toBeNull()
+      expect(clients[1].stop).not.toHaveBeenCalled()
+
+      const reopened = await manager.getAccount(0)
+      expect(reopened).not.toBe(account0)
+      expect(createWavelengthTransport).toHaveBeenCalledTimes(3)
+    })
+
+    it('waits for an account that is still opening before stopping its client', async () => {
+      const started = deferred()
+      const client = createFakeClient({
+        startExternalSeedWallet: jest.fn(() => started.promise)
+      })
+      createWavelengthTransport.mockReturnValue(client)
+
+      const manager = newManager()
+      const opening = manager.getAccount(0)
+      await Promise.resolve()
+
+      const closing = manager.closeAccount(0)
+      await Promise.resolve()
+      expect(client.stop).not.toHaveBeenCalled()
+
+      started.resolve({ imported: true, identityPubKey: 'ab' })
+      await closing
+      await opening.catch(() => {})
+
+      expect(client.stop).toHaveBeenCalled()
+      expect(client.dispose).toHaveBeenCalled()
+    })
+
+    it('still closes when the account failed to open', async () => {
+      const client = createFakeClient({
+        startExternalSeedWallet: jest.fn().mockRejectedValue(new Error('boot failed'))
+      })
+      createWavelengthTransport.mockReturnValue(client)
+
+      const manager = newManager()
+      await expect(manager.getAccount(0)).rejects.toThrow(/boot failed/)
+
+      await expect(manager.closeAccount(0)).resolves.toBeUndefined()
+    })
+
+    it('disposes the client even when stop() fails', async () => {
+      const client = createFakeClient({ stop: jest.fn().mockRejectedValue(new Error('stop failed')) })
+      createWavelengthTransport.mockReturnValue(client)
+
+      const manager = newManager()
+      await manager.getAccount(0)
+
+      await expect(manager.closeAccount(0)).rejects.toThrow(/stop failed/)
+      expect(client.dispose).toHaveBeenCalledTimes(1)
+    })
+
+    it('tolerates a client without dispose()', async () => {
+      const client = createFakeClient({ dispose: undefined })
+      createWavelengthTransport.mockReturnValue(client)
+
+      const manager = newManager()
+      await manager.getAccount(0)
+
+      await expect(manager.closeAccount(0)).resolves.toBeUndefined()
+      expect(client.stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing for an account that was never opened', async () => {
+      await expect(newManager().closeAccount(3)).resolves.toBeUndefined()
+      expect(createWavelengthTransport).not.toHaveBeenCalled()
+    })
+  })
+
+  it('dispose() closes the manager and swallows a close failure', async () => {
+    const client = createFakeClient({ stop: jest.fn().mockRejectedValue(new Error('stop failed')) })
+    createWavelengthTransport.mockReturnValue(client)
+
+    const manager = new WalletManagerWavelength(SEED_PHRASE, { network: 'signet', dataDir: '/wallet-base' })
+    await manager.getAccount(0)
+
+    manager.dispose()
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(client.stop).toHaveBeenCalled()
+    await expect(manager.getAccount(0)).rejects.toThrow(/is closed/)
+  })
+
   describe('getAccount validation', () => {
     function newManager () {
       return new WalletManagerWavelength(SEED_PHRASE, {

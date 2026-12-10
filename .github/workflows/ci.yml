@@ -46,7 +46,7 @@ jobs:
       # daemon release the binary checksums are keyed by.
       - name: Test
         working-directory: wdk-wallet-wavelength
-        run: npm test
+        run: npm run test:coverage
 
   example:
     name: Example app bundles
