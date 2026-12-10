@@ -14,22 +14,19 @@ Wavelength/WDK wallet demo running on React Native
 npm install
 ```
 
-Build the worklet bundle. It isn't committed, so do this before the first run
-and again after changing `worklet/driver-wdk.mjs` or the wallet package:
-
-```sh
-npm run build:worklet-bundle
-```
+Metro packs the worklet (`worklet/driver-wdk.mjs`) through expo-bare-kit each
+time it starts, and repacks it when the worklet or the wallet package changes.
 
 ### iOS
 
 The Wavelength addon's prebuilds aren't committed, so build them once on a
 fresh checkout (macOS with Xcode), and again after changing the addon or
-moving to a new daemon release. Then relink the app's addons:
+moving to a new daemon release. Then prebuild again, which links the app's
+addons:
 
 ```sh
 npm run build:native -w @lightninglabs/wavelength-bare-addon
-npm run postinstall
+npx expo prebuild --clean -p ios
 ```
 
 ```sh

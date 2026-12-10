@@ -74,7 +74,7 @@ See each example's own README for setup and usage:
 
 | Example | Quick start |
 | --- | --- |
-| [`example/wdk-mobile`](./example/wdk-mobile/README.md) | `npm run build:worklet-bundle && npm run ios` (or `android`) |
+| [`example/wdk-mobile`](./example/wdk-mobile/README.md) | `npm run ios` (or `android`) |
 | [`example/wdk-cli`](./example/wdk-cli/README.md) | See its README for the WASM runtime |
 
 ## License

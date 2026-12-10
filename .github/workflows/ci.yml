@@ -61,12 +61,12 @@ jobs:
       - name: Install
         run: npm ci
 
-      # The worklet bundle is the one artifact that silently rots: it
-      # resolves export conditions at pack time, so a change to them shows up
-      # here and nowhere else.
-      - name: Build the worklet bundle
+      # The packed worklet is the one artifact that silently rots: it resolves
+      # export conditions at pack time, so a change to them shows up here and
+      # nowhere else.
+      - name: Pack the worklet
         working-directory: example/wdk-mobile
-        run: npm run build:worklet-bundle
+        run: npm run pack:worker
 
       - name: Test
         working-directory: example/wdk-mobile

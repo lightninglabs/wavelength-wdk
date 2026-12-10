@@ -5,18 +5,19 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "postinstall": "node scripts/link-addons.mjs",
+    "postinstall": "node scripts/check-addon-prebuilds.mjs",
+    "pack:worker": "bare-stow pack --target react-native --out .expo/bare-kit/worklet/driver-wdk worklet/driver-wdk.mjs",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "build:worklet-bundle": "bare-pack --preset mobile --base ../.. -o worklet/driver-wdk.bundle.js worklet/driver-wdk.mjs",
     "test": "jest"
   },
   "license": "MIT",
   "dependencies": {
     "@lightninglabs/wavelength-react-native": "0.2.0",
     "@lightninglabs/wdk-wallet-wavelength": "0.2.0",
-    "b4a": "^1.6.7",
+    "b4a": "^1.9.1",
     "expo": "^58",
+    "expo-bare-kit": "^0.4.1",
     "expo-build-properties": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
@@ -27,8 +28,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
-    "react-native-b4a": "^0.0.4",
-    "react-native-bare-kit": "^0.15.6",
+    "react-native-b4a": "^0.1.1",
+    "react-native-bare-kit": "^0.17.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1"
   },
@@ -36,8 +37,7 @@
     "@types/react": "~19.3.0",
     "babel-jest": "29.7.0",
     "babel-preset-expo": "~58.0.0",
-    "bare-link": "^3.3.0",
-    "bare-pack": "^2.2.1",
+    "bare-stow": "^0.4.4",
     "jest": "~30.5.2",
     "typescript": "~6.0.3"
   }
