@@ -1,6 +1,6 @@
 'use strict'
 
-import { WalletAccountReadOnly, NotImplementedError, NoSuchElementError } from '@tetherto/wdk-wallet'
+import { WalletAccountReadOnly, DisposalError, NotImplementedError, NoSuchElementError } from '@tetherto/wdk-wallet'
 
 import { secp256k1 } from '@noble/curves/secp256k1'
 import { hexToBytes } from '@noble/curves/utils'
@@ -106,6 +106,19 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
      * @type {(() => void) | undefined}
      */
     this._unwatchActivity = undefined
+
+    /** @private */
+    this._disposed = false
+  }
+
+  /**
+   * True once this account's own {@link dispose} method has been called,
+   * which the manager's `close()` does for every account it opened.
+   *
+   * @type {boolean}
+   */
+  get disposed () {
+    return this._disposed
   }
 
   /**
@@ -115,6 +128,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<string>} The account's boarding address.
    */
   async getAddress () {
+    this._guardDisposed()
+
     // Cache the promise so concurrent first calls don't both allocate.
     if (this._addressPromise === undefined) {
       this._addressPromise = this._client.deposit()
@@ -134,6 +149,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<bigint>} The confirmed balance, in satoshis.
    */
   async getBalance () {
+    this._guardDisposed()
+
     const balance = await this._client.balance()
     return BigInt(balance.confirmedSat)
   }
@@ -142,6 +159,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<BalanceBreakdown>} The balance components, in satoshis.
    */
   async getBalanceBreakdown () {
+    this._guardDisposed()
+
     const balance = await this._client.balance()
     return {
       confirmed: BigInt(balance.confirmedSat),
@@ -160,6 +179,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<boolean>} True if the signature is valid.
    */
   async verify (message, signature) {
+    this._guardDisposed()
+
     const info = await this._client.getInfo()
 
     const hash = sha256(Buffer.from(message, 'utf8'))
@@ -188,6 +209,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<{ fee: bigint }>} The transaction's fee quote.
    */
   async quoteSendTransaction ({ to, value }) {
+    this._guardDisposed()
+
     const prepared = await this._client.prepareSend({ onchainAddress: to, amountSat: Number(value) })
     return { fee: assertQuotedFee(prepared, 'quoteSendTransaction') }
   }
@@ -216,6 +239,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<import('@lightninglabs/wavelength-core').Entry | null>} The matching entry, or null.
    */
   async _findActivityEntry (predicate, { kinds, maxPages = 10 } = {}) {
+    this._guardDisposed()
+
     let cursor = ''
 
     for (let page = 0; page < maxPages; page++) {
@@ -263,6 +288,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<WalletInfo>} The daemon's info.
    */
   async getInfo () {
+    this._guardDisposed()
+
     return await this._client.getInfo()
   }
 
@@ -270,6 +297,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<WalletStatus>} The daemon's status.
    */
   async status () {
+    this._guardDisposed()
+
     return await this._client.status()
   }
 
@@ -278,6 +307,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<ListResult>} The requested page.
    */
   async list (options) {
+    this._guardDisposed()
+
     return await this._client.list(options)
   }
 
@@ -290,6 +321,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<() => void>} Stops the watch.
    */
   async watchActivity (listener, options = {}) {
+    this._guardDisposed()
+
     this._unwatchActivity?.()
 
     const client = this._client
@@ -320,6 +353,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<GetExitPlanResult>} The exit plan.
    */
   async getExitPlan (req) {
+    this._guardDisposed()
+
     return await this._client.getExitPlan(req)
   }
 
@@ -328,6 +363,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<ExitStatusResult>} The exit's status.
    */
   async exitStatus (req) {
+    this._guardDisposed()
+
     return await this._client.exitStatus(req)
   }
 
@@ -336,6 +373,8 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {Promise<ExitSummaryResult>} The exit-portfolio summary.
    */
   async exitSummary (req = {}) {
+    this._guardDisposed()
+
     return await this._client.exitSummary(req)
   }
 
@@ -345,9 +384,22 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
    * @returns {void}
    */
   dispose () {
+    if (this._disposed) return
+
     this._unwatchActivity?.()
     this._client = null
     this._config = {}
     this._addressPromise = undefined
+    this._disposed = true
+  }
+
+  /**
+   * @protected
+   * @throws {DisposalError} If the account has been disposed.
+   */
+  _guardDisposed () {
+    if (this._disposed) {
+      throw new DisposalError('The account has been disposed.')
+    }
   }
 }

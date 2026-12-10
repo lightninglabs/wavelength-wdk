@@ -1,11 +1,12 @@
 /**
  * Creates the Bare WASM transport's {@link WavelengthClient}.
  *
- * @param {{ wasmRuntimeDir?: string }} [options]
+ * @param {{ wasmRuntimeDir?: string, ipc?: unknown }} [options] - `ipc` is for the Android transport and ignored here.
  * @returns {WavelengthClient} The Bare WASM transport client.
  */
 export default function createWavelengthTransport({ wasmRuntimeDir }?: {
     wasmRuntimeDir?: string;
+    ipc?: unknown;
 }): WavelengthClient;
 /** @typedef {import('@lightninglabs/wavelength-core').FacadeMethod} FacadeMethod */
 /** @typedef {import('@lightninglabs/wavelength-core').WavelengthClient} WavelengthClient */

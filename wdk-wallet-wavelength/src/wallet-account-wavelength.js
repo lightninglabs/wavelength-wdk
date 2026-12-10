@@ -132,6 +132,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<never>} Always throws.
    */
   async sign (message) {
+    this._guardDisposed()
+
     const err = new UnsupportedOperationError('sign(message)')
     err.message = "Method 'sign(message)' is not available on Wavelength yet: no MobileSignMessage export exists."
     throw err
@@ -144,6 +146,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<never>} Always throws.
    */
   async signTransaction (tx) {
+    this._guardDisposed()
+
     const err = new UnsupportedOperationError('signTransaction(tx)')
     err.message = "Method 'signTransaction(tx)' not supported on Wavelength: there is no sign-without-broadcast primitive. Use sendTransaction(tx) instead."
     throw err
@@ -160,6 +164,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<TransactionResult>} The transaction's result.
    */
   async sendTransaction ({ to, value, note, maxFeeSat, sweepAll }) {
+    this._guardDisposed()
+
     const prepared = await this._client.prepareSend({
       onchainAddress: to,
       amountSat: sweepAll ? undefined : Number(value),
@@ -200,6 +206,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<import('@lightninglabs/wavelength-core').DepositResult>} The boarding address and its initial activity entry.
    */
   async getDepositAddress (options) {
+    this._guardDisposed()
+
     return await this._client.deposit(options)
   }
 
@@ -210,6 +218,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<never>} Always throws.
    */
   async transfer (options) {
+    this._guardDisposed()
+
     const err = new NotImplementedError('transfer(options)')
     err.message = "Method 'transfer(options)' is not implemented yet on Wavelength: token support doesn't exist yet."
     throw err
@@ -222,6 +232,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<ReceiveResult>} The invoice and its initial wallet entry.
    */
   async createLightningInvoice (options) {
+    this._guardDisposed()
+
     return await this._client.receive(options)
   }
 
@@ -232,6 +244,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<SendResult>} The payment's result.
    */
   async payLightningInvoice ({ invoice, note, maxFeeSat, maxCreditSat, maxCreditTopupSat }) {
+    this._guardDisposed()
+
     const prepared = await this._client.prepareSend({ invoice, note, maxFeeSat, maxCreditSat, maxCreditTopupSat })
 
     this._assertFeeWithinBudget(prepared, maxFeeSat)
@@ -246,6 +260,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<bigint>} The expected fee, in satoshis.
    */
   async quotePayLightningInvoice ({ invoice, maxCreditSat, maxCreditTopupSat }) {
+    this._guardDisposed()
+
     const prepared = await this._client.prepareSend({ invoice, maxCreditSat, maxCreditTopupSat })
     return assertQuotedFee(prepared, 'quotePayLightningInvoice')
   }
@@ -274,6 +290,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<WalletAccountReadOnlyWavelength>} The read-only account.
    */
   async toReadOnlyAccount () {
+    this._guardDisposed()
+
     if (!this._readOnlyAccount) {
       this._readOnlyAccount = new WalletAccountReadOnlyWavelength(this._client, this._config)
     }
@@ -289,6 +307,8 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<ExitResult>} The exit's result; see `ExitResult.path` to discriminate the outcome.
    */
   async exit (req) {
+    this._guardDisposed()
+
     return await this._client.exit(req)
   }
 
@@ -301,24 +321,22 @@ export default class WalletAccountWavelength extends WalletAccountReadOnlyWavele
    * @returns {Promise<SweepWalletResult>} The sweep's preview or broadcast result.
    */
   async sweepWallet (req) {
+    this._guardDisposed()
+
     return await this._client.sweepWallet(req)
   }
 
-  /** @type {boolean} */
-  get disposed () {
-    return this._client === null
-  }
-
   /**
-   * Drops references; the manager's `close()` owns daemon shutdown.
+   * Drops references, including the read-only account it handed out; the
+   * manager's `close()` owns daemon shutdown.
    *
    * @returns {void}
    */
   dispose () {
-    this._unwatchActivity?.()
+    if (this.disposed) return
+
     this._readOnlyAccount?.dispose()
     this._readOnlyAccount = undefined
-    this._client = null
-    this._config = {}
+    super.dispose()
   }
 }

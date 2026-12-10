@@ -2,7 +2,7 @@
 
 import { jest } from '@jest/globals'
 
-import { UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
+import { DisposalError, UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
 // `#transport` is mocked before the manager is imported because it resolves
 // at import time.
@@ -213,7 +213,7 @@ describe('WalletManagerWavelength', () => {
     const close = manager.close()
 
     ready.resolve()
-    await expect(feeRates).rejects.toThrow(/closed/)
+    await expect(feeRates).rejects.toThrow(DisposalError)
     await close
 
     expect(client.startExternalSeedWallet).not.toHaveBeenCalled()
@@ -290,7 +290,7 @@ describe('WalletManagerWavelength', () => {
 
     const manager = new WalletManagerWavelength(SEED_PHRASE, { network: 'regtest', dataDir: '/wallet-base' })
     const account = manager.getAccount(0)
-    const accountFailure = expect(account).rejects.toThrow(/closed/)
+    const accountFailure = expect(account).rejects.toThrow(DisposalError)
     await startEntered.promise
 
     const close = manager.close()
@@ -316,7 +316,7 @@ describe('WalletManagerWavelength', () => {
     expect(callerSeed).toEqual(Uint8Array.from({ length: 64 }, (_, index) => index))
     expect(ownedSeed.every((byte) => byte === 0)).toBe(true)
     expect(manager.seed).toBeUndefined()
-    await expect(manager.getFeeRates()).rejects.toThrow(/closed/)
+    await expect(manager.getFeeRates()).rejects.toThrow(DisposalError)
   })
 
   it('detaches caller-held accounts from their clients on close', async () => {
@@ -478,7 +478,68 @@ describe('WalletManagerWavelength', () => {
     await new Promise((resolve) => setImmediate(resolve))
 
     expect(client.stop).toHaveBeenCalled()
-    await expect(manager.getAccount(0)).rejects.toThrow(/is closed/)
+    await expect(manager.getAccount(0)).rejects.toThrow(DisposalError)
+  })
+
+  describe('disposal', () => {
+    function newManager () {
+      return new WalletManagerWavelength(SEED_PHRASE, { network: 'signet', dataDir: '/wallet-base' })
+    }
+
+    it('reports disposed as soon as close() starts, before the daemons stop', async () => {
+      const stopped = deferred()
+      const client = createFakeClient({ stop: jest.fn(() => stopped.promise) })
+      createWavelengthTransport.mockReturnValue(client)
+
+      const manager = newManager()
+      await manager.getAccount(0)
+      expect(manager.disposed).toBe(false)
+
+      const closing = manager.close()
+      expect(manager.disposed).toBe(true)
+
+      stopped.resolve()
+      await closing
+      expect(manager.disposed).toBe(true)
+    })
+
+    it('reports disposed after dispose()', () => {
+      const manager = newManager()
+
+      manager.dispose()
+
+      expect(manager.disposed).toBe(true)
+    })
+
+    it.each([
+      ['getAccount', (m) => m.getAccount(0)],
+      ['getAccountByPath', (m) => m.getAccountByPath("0'/0/0")],
+      ['getFeeRates', (m) => m.getFeeRates()]
+    ])('%s throws a DisposalError once disposed', async (name, call) => {
+      const manager = newManager()
+      manager.dispose()
+
+      await expect(call(manager)).rejects.toThrow(DisposalError)
+      await expect(call(manager)).rejects.toThrow('The wallet manager has been disposed.')
+    })
+
+    it('addSigner throws a DisposalError once disposed', () => {
+      const manager = newManager()
+      manager.dispose()
+
+      expect(() => manager.addSigner('other', {})).toThrow(DisposalError)
+    })
+
+    it('disposes every account it opened', async () => {
+      createWavelengthTransport.mockReturnValue(createFakeClient())
+      const manager = newManager()
+      const account = await manager.getAccount(0)
+
+      await manager.close()
+
+      expect(account.disposed).toBe(true)
+      await expect(account.getBalance()).rejects.toThrow(DisposalError)
+    })
   })
 
   describe('getAccount validation', () => {
@@ -514,7 +575,7 @@ describe('WalletManagerWavelength', () => {
       const manager = newManager()
       await manager.close()
 
-      await expect(manager.getAccount(0)).rejects.toThrow(/is closed/)
+      await expect(manager.getAccount(0)).rejects.toThrow(DisposalError)
     })
   })
 })

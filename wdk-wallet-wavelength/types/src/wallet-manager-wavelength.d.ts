@@ -90,6 +90,10 @@ export type WavelengthWalletOptions = {
      */
     recoveryWindow?: number;
     /**
+     * - The worklet's IPC stream to the app, when it isn't `BareKit.IPC`. Only used on Android.
+     */
+    ipc?: any;
+    /**
      * - Directory of the WASM runtime assets. Only used on desktop/server Bare (`darwin`/`linux`/`win32`); ignored on iOS.
      */
     wasmRuntimeDir?: string;

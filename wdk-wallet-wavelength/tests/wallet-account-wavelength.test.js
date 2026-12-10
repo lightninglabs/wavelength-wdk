@@ -2,7 +2,7 @@
 
 import { jest } from '@jest/globals'
 
-import { UnsupportedOperationError, NotImplementedError } from '@tetherto/wdk-wallet'
+import { DisposalError, UnsupportedOperationError, NotImplementedError } from '@tetherto/wdk-wallet'
 import { FORCE_UNROLL_ACK } from '@lightninglabs/wavelength-core'
 
 import WalletAccountWavelength from '../src/wallet-account-wavelength.js'
@@ -294,6 +294,59 @@ describe('WalletAccountWavelength', () => {
     expect(account.disposed).toBe(false)
     account.dispose()
     expect(account.disposed).toBe(true)
+  })
+
+  describe('once disposed', () => {
+    const calls = [
+      ['sign', (a) => a.sign('m')],
+      ['signTransaction', (a) => a.signTransaction({ to: 'tb1q', value: 1 })],
+      ['sendTransaction', (a) => a.sendTransaction({ to: 'tb1q', value: 1 })],
+      ['transfer', (a) => a.transfer({ token: 't', recipient: 'r', amount: 1 })],
+      ['getDepositAddress', (a) => a.getDepositAddress()],
+      ['createLightningInvoice', (a) => a.createLightningInvoice({ amountSat: 1 })],
+      ['payLightningInvoice', (a) => a.payLightningInvoice({ invoice: 'lnbc' })],
+      ['quotePayLightningInvoice', (a) => a.quotePayLightningInvoice({ invoice: 'lnbc' })],
+      ['getLightningReceiveRequest', (a) => a.getLightningReceiveRequest('id')],
+      ['getLightningSendRequest', (a) => a.getLightningSendRequest('id')],
+      ['toReadOnlyAccount', (a) => a.toReadOnlyAccount()],
+      ['exit', (a) => a.exit({ outpoint: 'o' })],
+      ['sweepWallet', (a) => a.sweepWallet({ destinationAddress: 'tb1q' })],
+      ['getBalance', (a) => a.getBalance()]
+    ]
+
+    it.each(calls)('%s throws a DisposalError without reaching the daemon', async (name, call) => {
+      const client = createFakeClient()
+      const account = new WalletAccountWavelength(client, 'ab')
+      account.dispose()
+
+      await expect(call(account)).rejects.toThrow(DisposalError)
+      await expect(call(account)).rejects.toThrow('The account has been disposed.')
+      for (const method of Object.values(client)) {
+        if (jest.isMockFunction(method)) expect(method).not.toHaveBeenCalled()
+      }
+    })
+
+    it('disposes the read-only account it handed out', async () => {
+      const account = new WalletAccountWavelength(createFakeClient(), 'ab')
+      const readOnly = await account.toReadOnlyAccount()
+
+      account.dispose()
+
+      expect(readOnly.disposed).toBe(true)
+      await expect(readOnly.getBalance()).rejects.toThrow(DisposalError)
+    })
+
+    it('ignores a second dispose()', async () => {
+      const account = new WalletAccountWavelength(createFakeClient(), 'ab')
+      const readOnly = await account.toReadOnlyAccount()
+      const disposeReadOnly = jest.spyOn(readOnly, 'dispose')
+
+      account.dispose()
+      account.dispose()
+
+      expect(disposeReadOnly).toHaveBeenCalledTimes(1)
+      expect(account.disposed).toBe(true)
+    })
   })
 })
 

@@ -1,6 +1,6 @@
 'use strict'
 
-import WalletManager, { UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
+import WalletManager, { DisposalError, UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
 import createWavelengthTransport from '#transport'
 
@@ -183,7 +183,7 @@ export default class WalletManagerWavelength extends WalletManager {
       await client.ready()
 
       if (this._closed) {
-        throw new ValueError('WalletManagerWavelength is closed.')
+        throw new DisposalError('The wallet manager has been disposed.')
       }
 
       this._clients.set(index, client)
@@ -196,7 +196,7 @@ export default class WalletManagerWavelength extends WalletManager {
       })
 
       if (this._closed) {
-        throw new ValueError('WalletManagerWavelength is closed.')
+        throw new DisposalError('The wallet manager has been disposed.')
       }
 
       const account = new WalletAccountWavelength(
@@ -235,7 +235,7 @@ export default class WalletManagerWavelength extends WalletManager {
    */
   async getAccount (index = 0, options = {}) {
     if (this._closed) {
-      throw new ValueError('WalletManagerWavelength is closed.')
+      throw new DisposalError('The wallet manager has been disposed.')
     }
 
     if (options.signerName !== undefined) {
@@ -324,6 +324,10 @@ export default class WalletManagerWavelength extends WalletManager {
    * @returns {Promise<never>} Always throws.
    */
   async getAccountByPath (path, options = {}) {
+    if (this.disposed) {
+      throw new DisposalError('The wallet manager has been disposed.')
+    }
+
     const err = new UnsupportedOperationError('getAccountByPath(path, options?)')
     err.message = "Method 'getAccountByPath(path, options?)' not supported on Wavelength: no derivation-path parameter exists in the mobile facade."
     throw err
@@ -339,7 +343,7 @@ export default class WalletManagerWavelength extends WalletManager {
    */
   async getFeeRates () {
     if (this._closed) {
-      throw new ValueError('WalletManagerWavelength is closed.')
+      throw new DisposalError('The wallet manager has been disposed.')
     }
 
     const to = FEE_RATE_QUOTE_DESTINATIONS[this._wavelengthConfig.network]
@@ -419,6 +423,16 @@ export default class WalletManagerWavelength extends WalletManager {
     })()
 
     return this._closePromise
+  }
+
+  /**
+   * True from the moment {@link close} or {@link dispose} is called, before
+   * the daemons have finished stopping.
+   *
+   * @type {boolean}
+   */
+  get disposed () {
+    return this._closed
   }
 
   /**

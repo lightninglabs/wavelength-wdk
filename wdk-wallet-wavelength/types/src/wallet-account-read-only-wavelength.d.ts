@@ -24,6 +24,15 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
      * @type {(() => void) | undefined}
      */
     protected _unwatchActivity: (() => void) | undefined;
+    /** @private */
+    private _disposed;
+    /**
+     * True once this account's own {@link dispose} method has been called,
+     * which the manager's `close()` does for every account it opened.
+     *
+     * @type {boolean}
+     */
+    get disposed(): boolean;
     /**
      * @returns {Promise<BalanceBreakdown>} The balance components, in satoshis.
      */
@@ -107,6 +116,11 @@ export default class WalletAccountReadOnlyWavelength extends WalletAccountReadOn
      * @returns {void}
      */
     dispose(): void;
+    /**
+     * @protected
+     * @throws {DisposalError} If the account has been disposed.
+     */
+    protected _guardDisposed(): void;
 }
 export type WavelengthClient = import("@lightninglabs/wavelength-core").WavelengthClient;
 export type WalletInfo = import("@lightninglabs/wavelength-core").WalletInfo;
