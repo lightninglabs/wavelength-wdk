@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, ScrollView, RefreshControl, Text, TouchableOp
 import * as Clipboard from 'expo-clipboard'
 
 import { useWalletWorklet } from '../hooks/useWalletWorklet'
-import { NETWORK_CONFIG, walletMetaFile } from '../lib/constants'
+import { NETWORK_CONFIG, dataDir, walletMetaFile } from '../lib/constants'
 import { formatPubkey } from '../lib/format'
 import type {
   ActivityEntry,
@@ -198,7 +198,7 @@ export default function () {
     let cancelled = false
     ;(async () => {
       try {
-        await sendCommand('init-wallet', { seedPhrase: walletMeta.seedPhrase, ...NETWORK_CONFIG })
+        await sendCommand('init-wallet', { seedPhrase: walletMeta.seedPhrase, dataDir: dataDir(), ...NETWORK_CONFIG })
         const alreadyProvisioned = isProvisioned(walletMeta, BOOT_ACCOUNT_INDEX)
         const result = await sendCommand(
           'switch-account',

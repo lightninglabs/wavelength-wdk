@@ -34,7 +34,8 @@
           }
         }
       ],
-      "@lightninglabs/wdk-wallet-wavelength/app.plugin.cjs"
+      "@lightninglabs/wdk-wallet-wavelength/app.plugin.cjs",
+      ["expo-bare-kit", { "workers": ["worklet/driver-wdk.mjs"] }]
     ]
   }
 }

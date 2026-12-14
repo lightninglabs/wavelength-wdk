@@ -2,7 +2,7 @@
  * Each account index selects a separate daemon identity and profile directory.
  * The daemon receives only that directory and 16 derived bytes of entropy.
  */
-export default class WalletManagerWavelength extends WalletManager {
+export default class WalletManagerWavelength extends WalletManager<import("@tetherto/wdk-wallet").ISigner> {
     /**
      * Copies the seed so `close()` can wipe it without touching the caller's
      * memory.
@@ -89,6 +89,10 @@ export type WavelengthWalletOptions = {
      * - Per-key-family recovery look-ahead; only used when `recoverState` is true.
      */
     recoveryWindow?: number;
+    /**
+     * - The worklet's IPC stream to the app, when it isn't `BareKit.IPC`. Only used on Android.
+     */
+    ipc?: any;
     /**
      * - Directory of the WASM runtime assets. Only used on desktop/server Bare (`darwin`/`linux`/`win32`); ignored on iOS.
      */

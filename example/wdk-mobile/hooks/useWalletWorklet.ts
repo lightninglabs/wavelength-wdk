@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, DeviceEventEmitter, Platform } from 'react-native'
 import { Worklet } from 'react-native-bare-kit'
+import driver from 'expo-bare-kit/workers/worklet/driver-wdk'
 import b4a from 'b4a'
-import { Paths } from 'expo-file-system'
-import bundle from '../worklet/driver-wdk.bundle.js'
 import NativeWavelength from '@lightninglabs/wdk-wallet-wavelength/native'
 
 import { createIpcRelay } from '../lib/ipc-relay'
@@ -18,6 +17,11 @@ const COMMAND_TIMEOUT_MS = 30_000
 const SLOW_FIRST_USE_TIMEOUT_MS = 60_000
 const LIFECYCLE_TIMEOUT_MS = 180_000
 
+// Logs land in the system log and Metro, so the seed never goes in them.
+function redact(value: unknown) {
+  return JSON.stringify(value, (key, v) => (key === 'seedPhrase' ? '<redacted>' : v))
+}
+
 /** Callers own wallet-level state (walletMeta, active account). */
 export function useWalletWorklet() {
   const [walletState, setWalletState] = useState<WalletState>('initializing')
@@ -29,7 +33,6 @@ export function useWalletWorklet() {
   // from hung.
   const [initElapsedSec, setInitElapsedSec] = useState(0)
 
-  const workletRef = useRef<Worklet | undefined>(undefined)
   const commandIdRef = useRef(0)
   const pendingRef = useRef<Record<number, (data: CommandResponse) => void>>({})
   const bufferRef = useRef('')
@@ -57,7 +60,7 @@ export function useWalletWorklet() {
 
       const id = commandIdRef.current++
       const msg = { id, command, ...params }
-      appendLog(`REQ #${id} ${command} ${JSON.stringify(params)}`)
+      appendLog(`REQ #${id} ${command} ${redact(params)}`)
       ipcRef.current.write(b4a.from(JSON.stringify(msg) + '\n'))
 
       const timeoutMs = options.timeoutMs ?? (
@@ -119,17 +122,19 @@ export function useWalletWorklet() {
   }, [])
 
   useEffect(() => {
-    let worklet: Worklet | undefined
+    let IPC: any
+    let disposed = false
 
-    try {
-      worklet = new Worklet()
-      workletRef.current = worklet
-      // Reset for every new worklet so a replacement gets a fresh init.
-      initStartedRef.current = false
-      const documentDir = Paths.document.uri.replace('file://', '')
+    // Reset for every new worklet so a replacement gets a fresh init.
+    initStartedRef.current = false
 
-      worklet.start('/app.bundle', bundle, [documentDir])
-      const { IPC } = worklet as any
+    driver.start().then(({ ipc }) => {
+      if (disposed) {
+        ipc.destroy()
+        return
+      }
+
+      IPC = ipc
       ipcRef.current = IPC
       setWorkletReady(true)
 
@@ -157,7 +162,7 @@ export function useWalletWorklet() {
             }
 
             const resId = typeof msg.id === 'number' ? `#${msg.id}` : '(no id)'
-            appendLog(`RES ${resId} ${msg.command || msg.status || 'unknown'} ${JSON.stringify(msg)}`)
+            appendLog(`RES ${resId} ${msg.command || msg.status || 'unknown'} ${redact(msg)}`)
 
             if (typeof msg.id === 'number' && pendingRef.current[msg.id]) {
               pendingRef.current[msg.id](msg)
@@ -193,17 +198,18 @@ export function useWalletWorklet() {
           appendLog('Wavelength native module not linked -- Android wallet calls will not work yet')
         }
       }
-    } catch (err) {
+    }).catch((err: unknown) => {
       const msg = err instanceof Error ? err.message : String(err)
       appendLog(`Failed to start: ${msg}`)
       setWalletState('error')
       setError(msg)
-    }
+    })
 
     return () => {
+      disposed = true
       relayTeardownRef.current?.()
       relayTeardownRef.current = null
-      worklet?.terminate()
+      IPC?.destroy()
     }
   }, [appendLog, restartKey])
 
@@ -211,7 +217,7 @@ export function useWalletWorklet() {
   // when the app backgrounds.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      workletRef.current?.update(nextState)
+      Worklet.update(nextState)
     })
     return () => subscription.remove()
   }, [])

@@ -1,7 +1,7 @@
 import WalletManagerWavelength from '@lightninglabs/wdk-wallet-wavelength'
 
-const DOC_DIR = Bare.argv[0]
-const { IPC } = BareKit
+// Set by start(); expo-bare-kit hands the worker its IPC stream.
+let IPC = null
 
 // A command resolving after the app replaced this worklet writes to a
 // destroyed IPC pipe; nobody is listening, so swallow it.
@@ -20,6 +20,7 @@ Bare.on('beforeExit', () => {
 const REQUIRED_INIT_WALLET_FIELDS = [
   'seedPhrase',
   'network',
+  'dataDir',
   'walletType',
   'walletEsploraUrl',
   'arkServerAddress',
@@ -123,7 +124,8 @@ const COMMANDS = {
       seedPhrase = msg.seedPhrase
       manager = new WalletManagerWavelength(seedPhrase, {
         network: msg.network,
-        dataDir: DOC_DIR,
+        dataDir: msg.dataDir,
+        ipc: IPC,
         walletType: msg.walletType,
         walletEsploraUrl: msg.walletEsploraUrl,
         arkServerAddress: msg.arkServerAddress,
@@ -297,6 +299,9 @@ async function main() {
   })
 }
 
-main().catch((err) => {
-  IPC.write(Buffer.from(JSON.stringify({ status: 'fatal', message: err.message, stack: err.stack }) + '\n'))
-})
+export default function start({ ipc }) {
+  IPC = ipc
+  main().catch((err) => {
+    IPC.write(Buffer.from(JSON.stringify({ status: 'fatal', message: err.message, stack: err.stack }) + '\n'))
+  })
+}

@@ -1,5 +1,7 @@
 # wdk-wallet-wavelength
 
+[![Built with WDK](https://raw.githubusercontent.com/lightninglabs/wavelength-wdk/main/assets/built-with-wdk.png)](https://wallet.tether.io/)
+
 A package to manage Wavelength (self-custodial Lightning) wallets. This package provides a clean API for creating, unlocking, and interacting with an embedded Wavelength daemon, supporting on-chain Bitcoin and Lightning transfers.
 
 This module is part of [**WDK (Wallet Development Kit)**](https://wallet.tether.io/).
@@ -208,6 +210,7 @@ new WalletManagerWavelength(seedOrSigner, config)
   - `recoverState` (boolean, optional): Run server-assisted recovery for this external account open
   - `recoveryWindow` (number, optional): Per-key-family look-ahead used during recovery
   - `wasmRuntimeDir` (string, optional): Directory of the WASM runtime assets; used on desktop Bare, ignored on iOS
+  - `ipc` (stream, optional): The worklet's IPC stream to the app on Android, such as the one an expo-bare-kit worker's `start({ ipc })` receives; defaults to `BareKit.IPC`. Not passed to the daemon
   - Other `RuntimeConfig` fields pass through to the daemon
 
 Throws if `config.expectedIdentityPubKey` is set (pass it to `getAccount()`), or if `config.password`, `config.mnemonic` or `config.seedPassphrase` is set.
@@ -223,6 +226,8 @@ Throws if `config.expectedIdentityPubKey` is set (pass it to `getAccount()`), or
 | `close()` | Wipes the seed, stops every daemon and awaits transport-worker exit | `Promise<void>` |
 | `dispose()` | Starts `close()` without waiting | `void` |
 
+The manager's `disposed` property turns `true` as soon as `close()` or `dispose()` is called. After that, `getAccount()`, `getAccountByPath()` and `getFeeRates()` throw a `DisposalError`.
+
 ##### `getAccount(index, options?)`
 Derives and boots one complete daemon identity, memoized per index. Concurrent calls for one index share one boot.
 
@@ -232,7 +237,7 @@ Derives and boots one complete daemon identity, memoized per index. Concurrent c
 - `options.recoverState` (boolean, optional): Run server-assisted recovery for this account open
 - `options.recoveryWindow` (number, optional): Per-key-family look-ahead; ignored unless recovery is enabled
 
-Options default to the manager config's `recoverState` and `recoveryWindow`. Throws if `index` is out of range, if `options.signerName` is set, or after `close()`.
+Options default to the manager config's `recoverState` and `recoveryWindow`. Throws if `index` is out of range or `options.signerName` is set, and throws a `DisposalError` once the manager is disposed.
 
 **Returns:** `Promise<WalletAccountWavelength>` — The wallet account
 
@@ -256,7 +261,7 @@ Wavelength has no fee-rate schedule. This quotes a nominal 10,000 sat send to a 
 
 **Returns:** `Promise<FeeRates>` — `{ normal: bigint, fast: bigint }`, both the same value
 
-Throws if the daemon can't determine the fee, or if the manager is closed.
+Throws if the daemon can't determine the fee, and throws a `DisposalError` once the manager is disposed.
 
 ##### `closeAccount(index)`
 Waits for an in-flight boot, then stops the daemon and disposes the account. Call it before opening another account on iOS/Android, where only one daemon runs per process.
@@ -422,7 +427,7 @@ Previews funding requirements and feasibility before `exit()`'s unilateral branc
 **Returns:** `Promise<ExitSummaryResult>` — `{ totalExits: number, exits: ExitSummaryEntry[] }`
 
 ##### `dispose()`
-Stops the activity watch and drops the client reference. The manager owns daemon shutdown.
+Stops the activity watch and drops the client reference. The manager owns daemon shutdown. Afterwards `disposed` is `true` and every method that reaches the daemon throws a `DisposalError`; a second call does nothing.
 
 **Returns:** `void`
 
@@ -540,7 +545,7 @@ Previews (`broadcast: false`, the default) or broadcasts a sweep to `destination
 **Returns:** `Promise<WalletAccountReadOnlyWavelength>` — The same view instance on every call
 
 ##### `dispose()`
-Stops the activity watch and drops the client reference. The manager's `close()` or `closeAccount()` owns daemon shutdown.
+Stops the activity watch, drops the client reference, and disposes the view `toReadOnlyAccount()` returned. The manager's `close()` or `closeAccount()` owns daemon shutdown and calls this for you. Afterwards `disposed` is `true` and every method throws a `DisposalError`; a second call does nothing.
 
 **Returns:** `void`
 
@@ -552,6 +557,7 @@ Stops the activity watch and drops the client reference. The manager's `close()`
 | `path` | `string` | The versioned WDK BIP-85 derivation path |
 | `imported` | `boolean` | Whether this open created a new local profile, rather than reopening an existing one |
 | `keyPair` | `KeyPair` | `{ publicKey: Uint8Array, privateKey: null }` — Wavelength never exposes raw key material; `privateKey` is always `null` |
+| `disposed` | `boolean` | Whether `dispose()` has been called on this account |
 
 ## 🌐 Supported Networks
 

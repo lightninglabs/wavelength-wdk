@@ -114,7 +114,7 @@ lines.
 cd wdk-wallet-wavelength
 npm run lint && npm run typecheck && npm test   # includes version-pins.test.js
 cd ../example/wdk-mobile
-npm run build:worklet-bundle && npm test        # catches export-condition breaks
+npm run pack:worker && npm test                 # catches export-condition breaks
 cd ../../wdk-wallet-wavelength
 npm run fetch:wasm-runtime -- --release         # downloads vX and verifies the WASM checksums
 cp -r ../.wavelength-wasm-runtime ../example/wdk-cli/

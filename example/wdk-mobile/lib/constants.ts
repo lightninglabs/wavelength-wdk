@@ -4,6 +4,11 @@ import { File, Paths } from 'expo-file-system'
 // Plaintext on disk, not Keychain/Keystore-backed: demo only.
 const WALLET_META_FILENAME = 'wavelength-wallet-v1.json'
 
+// The worker has no argv, so the app tells it where to keep daemon data.
+export function dataDir() {
+  return Paths.document.uri.replace('file://', '')
+}
+
 export function walletMetaFile() {
   return new File(Paths.document, WALLET_META_FILENAME)
 }

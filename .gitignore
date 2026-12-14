@@ -21,3 +21,5 @@ wavelength-bare-addon/build/
 wavelength-bare-addon/prebuilds/
 *.wasm
 wdk-wallet-wavelength/src/transports/wasm/.worker-scratch/
+
+wdk-wallet-wavelength/coverage/

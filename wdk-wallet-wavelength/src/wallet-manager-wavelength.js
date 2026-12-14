@@ -1,6 +1,6 @@
 'use strict'
 
-import WalletManager, { UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
+import WalletManager, { DisposalError, UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
 import createWavelengthTransport from '#transport'
 
@@ -20,6 +20,7 @@ import WalletAccountWavelength from './wallet-account-wavelength.js'
  * @typedef {Object} WavelengthWalletOptions
  * @property {boolean} [recoverState] - Run server-assisted state recovery on open. Defaults to false.
  * @property {number} [recoveryWindow] - Per-key-family recovery look-ahead; only used when `recoverState` is true.
+ * @property {any} [ipc] - The worklet's IPC stream to the app, when it isn't `BareKit.IPC`. Only used on Android.
  * @property {string} [wasmRuntimeDir] - Directory of the WASM runtime assets. Only used on desktop/server Bare (`darwin`/`linux`/`win32`); ignored on iOS.
  */
 
@@ -168,18 +169,21 @@ export default class WalletManagerWavelength extends WalletManager {
       index
     )
     const derivationPath = wavelengthAccountDerivationPath(network, index)
-    const accountConfig = { ...this._wavelengthConfig, dataDir }
+    // The IPC stream is for the transport, not the daemon config.
+    const { ipc, ...daemonConfig } = this._wavelengthConfig
+    const accountConfig = { ...daemonConfig, dataDir }
 
     /** @type {ExternalSeedWavelengthClient | undefined} */
     let client
     try {
       client = /** @type {ExternalSeedWavelengthClient} */ (/** @type {unknown} */ (await createWavelengthTransport({
-        wasmRuntimeDir: this._wavelengthConfig.wasmRuntimeDir
+        wasmRuntimeDir: this._wavelengthConfig.wasmRuntimeDir,
+        ipc
       })))
       await client.ready()
 
       if (this._closed) {
-        throw new ValueError('WalletManagerWavelength is closed.')
+        throw new DisposalError('The wallet manager has been disposed.')
       }
 
       this._clients.set(index, client)
@@ -192,7 +196,7 @@ export default class WalletManagerWavelength extends WalletManager {
       })
 
       if (this._closed) {
-        throw new ValueError('WalletManagerWavelength is closed.')
+        throw new DisposalError('The wallet manager has been disposed.')
       }
 
       const account = new WalletAccountWavelength(
@@ -231,7 +235,7 @@ export default class WalletManagerWavelength extends WalletManager {
    */
   async getAccount (index = 0, options = {}) {
     if (this._closed) {
-      throw new ValueError('WalletManagerWavelength is closed.')
+      throw new DisposalError('The wallet manager has been disposed.')
     }
 
     if (options.signerName !== undefined) {
@@ -320,6 +324,10 @@ export default class WalletManagerWavelength extends WalletManager {
    * @returns {Promise<never>} Always throws.
    */
   async getAccountByPath (path, options = {}) {
+    if (this.disposed) {
+      throw new DisposalError('The wallet manager has been disposed.')
+    }
+
     const err = new UnsupportedOperationError('getAccountByPath(path, options?)')
     err.message = "Method 'getAccountByPath(path, options?)' not supported on Wavelength: no derivation-path parameter exists in the mobile facade."
     throw err
@@ -335,7 +343,7 @@ export default class WalletManagerWavelength extends WalletManager {
    */
   async getFeeRates () {
     if (this._closed) {
-      throw new ValueError('WalletManagerWavelength is closed.')
+      throw new DisposalError('The wallet manager has been disposed.')
     }
 
     const to = FEE_RATE_QUOTE_DESTINATIONS[this._wavelengthConfig.network]
@@ -415,6 +423,16 @@ export default class WalletManagerWavelength extends WalletManager {
     })()
 
     return this._closePromise
+  }
+
+  /**
+   * True from the moment {@link close} or {@link dispose} is called, before
+   * the daemons have finished stopping.
+   *
+   * @type {boolean}
+   */
+  get disposed () {
+    return this._closed
   }
 
   /**

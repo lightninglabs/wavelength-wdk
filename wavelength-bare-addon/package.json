@@ -46,9 +46,9 @@
     "@lightninglabs/wavelength-core": "0.2.0"
   },
   "devDependencies": {
-    "bare-make": "^1.8.0",
-    "cmake-bare": "^1.8.0",
-    "cmake-npm": "^1.1.2"
+    "bare-make": "^2.1.2",
+    "cmake-bare": "^1.19.1",
+    "cmake-npm": "^1.2.0"
   },
   "publishConfig": {
     "access": "public",

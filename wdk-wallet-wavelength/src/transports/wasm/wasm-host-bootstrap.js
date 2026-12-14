@@ -2,7 +2,7 @@
 
 import fs from 'bare-fs'
 import path from 'bare-path'
-import { createRequire } from 'bare-module'
+import createBareRequire from './bare-require.cjs'
 // @ts-expect-error -- TS wants a JSON import attribute Bare's loader doesn't require
 import nodeRuntimeImports from 'bare-node-runtime/imports'
 
@@ -123,7 +123,7 @@ function installRequire () {
   }
 
   /** @type {any} */
-  const bareRequire = createRequire(import.meta.url, { imports })
+  const bareRequire = createBareRequire(import.meta.url, imports)
   globalThis.require = bareRequire
 }
 

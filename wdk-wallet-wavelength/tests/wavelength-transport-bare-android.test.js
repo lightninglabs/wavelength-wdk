@@ -58,6 +58,44 @@ describe('BareAndroidWavelengthClient', () => {
       new BareAndroidWavelengthClient()
       expect(ipc.on).toHaveBeenCalledWith('data', expect.any(Function))
     })
+
+    it('stops a stale daemon over IPC and retries start once', async () => {
+      const client = new BareAndroidWavelengthClient()
+      const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+      const result = client.invokeFacade('start', { network: 'signet' })
+      const first = parseWrittenRequest(ipc)
+      ipc._receive(encodeErrorResponse(first.id, 'daemon already started'))
+      await flush()
+
+      const stop = parseWrittenRequest(ipc)
+      expect(stop.method).toBe('stop')
+      ipc._receive(encodeOkResponse(stop.id, {}))
+      await flush()
+
+      const retry = parseWrittenRequest(ipc)
+      expect(retry.method).toBe('start')
+      expect(retry.id).not.toBe(first.id)
+      ipc._receive(encodeOkResponse(retry.id, { ok: true }))
+
+      await expect(result).resolves.toEqual({ ok: true })
+      expect(ipc.write).toHaveBeenCalledTimes(3)
+    })
+
+    it('uses the IPC stream it is given instead of BareKit.IPC', async () => {
+      const own = createFakeIpc()
+      const client = createWavelengthTransport({ ipc: own })
+
+      expect(own.on).toHaveBeenCalledWith('data', expect.any(Function))
+      expect(ipc.on).not.toHaveBeenCalled()
+
+      const result = client.invokeFacade('getInfo')
+      const { id } = parseWrittenRequest(own)
+      own._receive(encodeOkResponse(id, { WalletState: 4 }))
+
+      await expect(result).resolves.toEqual({ WalletState: 4 })
+      expect(ipc.write).not.toHaveBeenCalled()
+    })
   })
 
   describe('ready', () => {

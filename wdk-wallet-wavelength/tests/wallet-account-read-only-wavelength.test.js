@@ -2,7 +2,7 @@
 
 import { jest } from '@jest/globals'
 
-import { NotImplementedError, NoSuchElementError } from '@tetherto/wdk-wallet'
+import { DisposalError, NotImplementedError, NoSuchElementError } from '@tetherto/wdk-wallet'
 
 import { secp256k1 } from '@noble/curves/secp256k1'
 import { bytesToHex } from '@noble/curves/utils'
@@ -520,5 +520,52 @@ describe('WalletAccountReadOnlyWavelength.watchActivity', () => {
     account.dispose()
 
     expect(client.stopActivity).toHaveBeenCalledTimes(1)
+  })
+
+  test('should stop the stream once when disposed twice', async () => {
+    const client = createStreamingClient()
+    const account = new WalletAccountReadOnlyWavelength(client)
+    await account.watchActivity(jest.fn())
+
+    account.dispose()
+    account.dispose()
+
+    expect(client.stopActivity).toHaveBeenCalledTimes(1)
+    expect(account.disposed).toBe(true)
+  })
+})
+
+describe('WalletAccountReadOnlyWavelength disposal', () => {
+  const calls = [
+    ['getAddress', (a) => a.getAddress()],
+    ['getBalance', (a) => a.getBalance()],
+    ['getBalanceBreakdown', (a) => a.getBalanceBreakdown()],
+    ['verify', (a) => a.verify('m', 'aa')],
+    ['quoteSendTransaction', (a) => a.quoteSendTransaction({ to: 'tb1q', value: 1 })],
+    ['getTransactionReceipt', (a) => a.getTransactionReceipt('id')],
+    ['getTransaction', (a) => a.getTransaction('id')],
+    ['getInfo', (a) => a.getInfo()],
+    ['status', (a) => a.status()],
+    ['list', (a) => a.list({})],
+    ['watchActivity', (a) => a.watchActivity(() => {})],
+    ['getExitPlan', (a) => a.getExitPlan({})],
+    ['exitStatus', (a) => a.exitStatus({})],
+    ['exitSummary', (a) => a.exitSummary()]
+  ]
+
+  test('is not disposed until dispose() is called', () => {
+    const account = new WalletAccountReadOnlyWavelength(createFakeClient())
+
+    expect(account.disposed).toBe(false)
+    account.dispose()
+    expect(account.disposed).toBe(true)
+  })
+
+  test.each(calls)('%s throws a DisposalError once disposed', async (name, call) => {
+    const account = new WalletAccountReadOnlyWavelength(createFakeClient())
+    account.dispose()
+
+    await expect(call(account)).rejects.toThrow(DisposalError)
+    await expect(call(account)).rejects.toThrow('The account has been disposed.')
   })
 })
